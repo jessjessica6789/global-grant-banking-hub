@@ -57,6 +57,7 @@ ALIASES = {
     "slug": ["slug", "url_slug", "page_slug", "url"],
     "title": ["title", "page_title", "h1", "page_h1", "name", "headline"],
     "cat": ["category", "hub_category", "category_name", "hub", "category_slug"],
+    "country": ["country", "country_name"],
     "profile": ["profile", "student_profile", "applicant_profile", "persona", "audience"],
     "degree": ["degree", "degree_level", "program", "program_level", "course_level", "level"],
     "juris": ["jurisdiction", "state_country", "state_or_country", "state", "country", "location", "region"],
@@ -301,7 +302,7 @@ applyTheme(ls(THEME)||C.defaultTheme||'light');
 var d=new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
 $$('[data-brand]').forEach(function(e){e.textContent=C.brandName||'';});
 $$('[data-tagline]').forEach(function(e){e.textContent=C.tagline||'';});
-$$('[data-fresh]').forEach(function(e){e.textContent='Eligibility Rules & Partner Offers Verified Live: Today, '+d;});
+// No live verification or visitor-count claims.
 $$('[data-promo]').forEach(function(e){e.textContent=C.promoCode||'';});
 var slug=(document.body.getAttribute('data-slug')||'');
 function tag(u){try{var x=new URL(u,location.href);x.searchParams.set('utm_source','grant-banking-hub');x.searchParams.set('utm_medium','affiliate');if(slug)x.searchParams.set('utm_campaign',slug);return x.href;}catch(e){return u;}}
@@ -496,17 +497,17 @@ def head(title, desc, canonical, extra=""):
 
 def header_html():
     return (
-        '<div class="fresh" data-fresh>Eligibility Rules &amp; Partner Offers Verified Live: Today</div>'
+        '<div class="fresh">Directory generated: %s &middot; No live visitor counter configured</div>'
         '<header class="top"><div class="wrap"><a class="brand" href="index.html" data-brand>%s</a>'
         '<nav><a href="index.html">Home</a><a href="all-guides.html">All Guides</a></nav>'
         '<span class="noprint"><button class="alt" id="themeBtn" type="button" aria-label="Toggle dark mode">\u263c / \u263e</button> '
-        '<button type="button" data-studio>\u2699 Owner Studio</button></span></div></header>' % esc(BRAND)
+        '<button type="button" data-studio>\u2699 Owner Studio</button></span></div></header>' % (TODAY, esc(BRAND))
     )
 
 
 def footer_html():
     return (
-        '<footer class="wrap"><p>&copy; <span data-brand>%s</span> &middot; <a href="all-guides.html">All guides</a> &middot; '
+        '<footer class="wrap"><p>&copy; <span data-brand>%s</span> &middot; <a href="index.html">Home</a> &middot; <a href="all-guides.html">All guides</a> &middot; '
         '<a href="llms.txt">llms.txt</a></p><p class="disc">Independent information service. Not affiliated with any bank, university or '
         'government body. Verify all rules on the official provider website before applying.</p></footer>'
         '<script src="config.js"></script><script src="app.js" defer></script></body></html>' % esc(BRAND)
@@ -676,9 +677,12 @@ def main():
 
     by_prof = defaultdict(list)
     by_jur = defaultdict(list)
+    by_country = defaultdict(list)
     for r in rows:
         by_prof[r["profile"]].append(r)
         by_jur[r["juris"]].append(r)
+        if r.get("country"):
+            by_country[r["country"]].append(r)
     pos_prof = {}
     pos_jur = {}
     for lst in by_prof.values():
@@ -777,10 +781,25 @@ def main():
     # ---- home
     cards = "".join('<a class="cat" href="%s.html"><b>%s</b>%s guides</a>' % (cat_slug[c], esc(c), "{:,}".format(len(cats[c]))) for c in cat_list)
     quick = []
-    wanted = [j for j in jurs if j.lower() in ("odisha", "india")]
-    top = sorted(by_jur.items(), key=lambda kv: -len(kv[1]))
-    for j in wanted + [j for j, _ in top if j not in wanted][:8]:
-        quick.append('<a class="btn alt" href="%s.html">%s</a>' % (by_jur[j][0]["slug"], esc(j)))
+    wanted_states = ["Odisha", "Maharashtra", "Karnataka",
+                     "Gujarat", "Kerala", "Rajasthan"]
+    for state in wanted_states:
+        matches = [j for j in by_jur
+                   if j.lower() == state.lower()
+                   or j.lower().startswith(state.lower() + " (")]
+        if matches:
+            j = sorted(matches)[0]
+            quick.append('<a class="btn alt" href="%s.html">%s</a>' %
+                         (by_jur[j][0]["slug"], esc(j)))
+
+    global_countries = ["United States", "United Kingdom", "Germany",
+                        "Canada", "Australia", "Singapore"]
+    for country in global_countries:
+        if by_country.get(country):
+            first = by_country[country][0]
+            quick.append('<a class="btn alt" href="%s.html">%s</a>' %
+                         (first["slug"], esc(country)))
+    print("Built quick links from CSV: %d" % len(quick))
     graph = {"@context": "https://schema.org", "@graph": [
         {"@type": "WebSite", "name": BRAND, "url": BASE_URL + "/", "description": TAGLINE, "dateModified": TODAY},
         {"@type": "Organization", "name": BRAND, "url": BASE_URL}]}
@@ -804,6 +823,7 @@ def main():
           '<a href="all-guides.html">browse all guides</a>.</p></main>' + footer_html())
 
     # ---- llms.txt
+    top = sorted(by_jur.items(), key=lambda kv: -len(kv[1]))
     top_j = ", ".join("%s (%s)" % (j, "{:,}".format(len(v))) for j, v in top[:15])
     lines = [
         "# " + BRAND, "",
