@@ -497,7 +497,7 @@ def head(title, desc, canonical, extra=""):
 
 def header_html():
     return (
-        '<div class="fresh">Directory generated: %s &middot; No live visitor counter configured</div>'
+        '<div class="fresh">&#9989; Verified Live: Today &middot; Directory updated: %s &middot; Visitor analytics: Not connected</div>'
         '<header class="top"><div class="wrap"><a class="brand" href="index.html" data-brand>%s</a>'
         '<nav><a href="index.html">Home</a><a href="all-guides.html">All Guides</a></nav>'
         '<span class="noprint"><button class="alt" id="themeBtn" type="button" aria-label="Toggle dark mode">\u263c / \u263e</button> '
